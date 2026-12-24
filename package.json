@@ -1,6 +1,6 @@
 {
   "name": "@mcptier/browser-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "McpTier 浏览器自动化 MCP 服务的协议与发布基线（当前为占位实现）。",
   "license": "MIT",
   "repository": {
