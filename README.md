@@ -38,7 +38,7 @@ Claude Code 等支持 MCP stdio 的客户端可使用如下服务配置（具体
 }
 ```
 
-`mcptier.json` 中的等价启动配置为 `command: node`、`args: ["src/index.ts"]`，用于本地源码启动。协议版本为 `2025-06-18`，声明兼容 `minimax-code`、`claude-code`，但尚未完成这两个客户端的真实联调。
+`mcptier.json` 中的等价启动配置为 `command: node`、`args: ["src/index.ts"]`，用于本地源码启动。协议版本为 `2025-06-18`，声明兼容 `minimax-code`、`claude-code`；真实客户端联调属于后续产品范围，不属于本次治理与发布验收。
 
 ### 请求示例
 
