@@ -29,7 +29,7 @@ const tagCommit = gitCommand('rev-list', '-n', '1', `v${version}`)
 if (tagCommit !== gitCommit) throw new Error(`v${version} 未指向当前提交 ${gitCommit}`)
 const gitTag = `v${version}`
 const npmPackage = pkg.name
-const npmJson = (specifier) => JSON.parse(execFileSync('npm', ['view', specifier, '--json'], {
+const npmJson = (...specifier) => JSON.parse(execFileSync('npm', ['view', ...specifier, '--json'], {
   cwd: sourceRoot, encoding: 'utf8', timeout: 30_000,
 }))
 const published = npmJson(`${npmPackage}@${version}`)
@@ -37,7 +37,7 @@ if (published.version !== version || !published.dist?.integrity?.startsWith('sha
   throw new Error('npm 精确版本或 SRI 完整性元数据无效')
 }
 if (published.gitHead && published.gitHead !== gitCommit) throw new Error('npm gitHead 与当前提交不一致')
-const times = npmJson(`${npmPackage} time`)
+const times = npmJson(npmPackage, 'time')
 const publishedAt = times?.[version]
 if (typeof publishedAt !== 'string' || !Number.isFinite(Date.parse(publishedAt))) {
   throw new Error('npm 未返回有效的精确版本发布时间')
