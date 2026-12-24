@@ -6,7 +6,7 @@ on:
       version:
         description: 已存在且指向当前提交的版本（不带 v）
         required: true
-        default: '0.1.0'
+        default: '0.1.1'
         type: string
       issue_number:
         description: 本版本交付 Issue 编号
@@ -68,19 +68,33 @@ jobs:
       - run: npm run validate:release
       - run: npm test
       - run: npm run smoke
-      - run: npm sbom --sbom-format cyclonedx --sbom-output sbom.cdx.json
+      - run: npm sbom --sbom-format cyclonedx > sbom.cdx.json
       - run: |
           set -euo pipefail
           npm pack --ignore-scripts
           tarball="mcptier-browser-mcp-${VERSION}.tgz"
-          npm publish "$tarball" --provenance --access public
+          if npm view "@mcptier/browser-mcp@${VERSION}" version --json >/dev/null 2>&1; then
+            echo "npm 版本已存在，跳过重复发布"
+          else
+            npm publish "$tarball" --provenance --access public
+          fi
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
       - run: |
           set -euo pipefail
-          npm view "@mcptier/browser-mcp@${VERSION}" --json > npm-metadata.json
+          for attempt in $(seq 1 60); do
+            if npm view "@mcptier/browser-mcp@${VERSION}" --json > npm-metadata.json 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
           node -e 'const fs=require("node:fs"),c=require("node:crypto"); const m=JSON.parse(fs.readFileSync("npm-metadata.json")); if(m.version!==process.env.VERSION||!m.dist?.integrity?.startsWith("sha512-")) process.exit(1); const p="mcptier-browser-mcp-"+process.env.VERSION+".tgz"; if(m.dist.shasum!==c.createHash("sha1").update(fs.readFileSync(p)).digest("hex")) process.exit(1)'
-          npm view "@mcptier/browser-mcp@${VERSION}" dist.attestations --json > npm-provenance.json
+          for attempt in $(seq 1 30); do
+            if npm view "@mcptier/browser-mcp@${VERSION}" dist.attestations --json > npm-provenance.json 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
           node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync("npm-provenance.json")); if(!p?.url||!p?.provenance?.predicateType) process.exit(1)'
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
@@ -114,8 +128,10 @@ jobs:
           TAG: v${{ needs.preflight.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" --verify-tag --generate-notes
-          gh release upload "$TAG" sbom.cdx.json "mcptier-browser-mcp-${TAG#v}.tgz" npm-metadata.json npm-provenance.json
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --generate-notes
+          fi
+          gh release upload "$TAG" sbom.cdx.json "mcptier-browser-mcp-${TAG#v}.tgz" npm-metadata.json npm-provenance.json --clobber
 
   market:
     needs: [preflight, release]

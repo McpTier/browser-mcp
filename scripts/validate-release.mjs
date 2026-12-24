@@ -17,6 +17,7 @@ const issues = []
 const check = (condition, message) => { if (!condition) issues.push(message) }
 
 check(pkg.name === '@mcptier/browser-mcp', 'package name 必须为 @mcptier/browser-mcp')
+check(pkg.repository?.type === 'git' && pkg.repository?.url === 'https://github.com/McpTier/browser-mcp', 'repository 元数据必须指向 McpTier/browser-mcp')
 check(pkg.version === manifest.metadata.version, 'package 与 manifest 版本不一致')
 check(pkg.license === 'MIT' && manifest.metadata.license === 'MIT', '许可证必须为 MIT')
 check(pkg.type === 'module' && pkg.engines?.node === '>=24', 'ESM 或 Node 引擎约束不正确')

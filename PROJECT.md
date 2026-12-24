@@ -4,7 +4,7 @@
 
 ## 项目定位
 
-本仓是 McpTier 首个 MCP 产品仓和可复用发布模板。npm 包名固定为 `@mcptier/browser-mcp`；非作用域 `browser-mcp` 已被第三方占用。0.1.0 只实现协议占位能力，不进行真实浏览器自动化或联网。
+本仓是 McpTier 首个 MCP 产品仓和可复用发布模板。npm 包名固定为 `@mcptier/browser-mcp`；非作用域 `browser-mcp` 已被第三方占用。0.1.1 只实现协议占位能力，不进行真实浏览器自动化或联网。
 
 ## 架构与目录
 
@@ -23,7 +23,7 @@
 - Node.js 24 原生 TypeScript，仅使用可擦除语法；ESM 导入使用 `.ts` 扩展名；构建为 `dist/*.js` 后打包，零运行时依赖。
 - stdio JSON-RPC 每行一个 JSON，协议版本 `2025-06-18`；不得在 stdout 输出日志。
 - 工具仅接受 HTTP(S) URL；占位返回必须明确“占位实现、未真实联网”。
-- 0.1.0 的 manifest 权限为 `network: []`、`filesystem: []`，`requiredEnv: []`；真实联网必须另行评审并递增版本。
+- 0.1.1 的 manifest 权限为 `network: []`、`filesystem: []`，`requiredEnv: []`；真实联网必须另行评审并递增版本。
 - 禁止 `preinstall`、`install`、`postinstall` 等安装期脚本；依赖必须锁定。
 
 ## 命令与验收
@@ -47,4 +47,4 @@ npm run validate:release
 - 所有 Actions 固定完整 40 位 SHA。发布前验证 `v<version>` 标签指向当前提交，禁止覆盖已发布版本。
 - 市场 PR 必须记录不可变 manifest URL、原始字节 SHA-256、npm SRI、完整 git commit，并使用 `Closes McpTier/browser-mcp#<issue>`。
 - `MARKET_PR_TOKEN` 仅授予市场仓 `contents`/`pull_requests` 写权限；工作流不得自动合并。所有者审核必需检查后人工 Squash 合并。
-- 当前 0.1.0 未发布、未部署、未做真实客户端联调；报告必须区分已验证与未验证事实。
+- 0.1.0 已发布并创建 GitHub Release；0.1.1 发布状态以工作流和 npm 精确版本为准，未做真实客户端联调。
