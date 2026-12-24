@@ -6,7 +6,7 @@ on:
       version:
         description: 已存在且指向当前提交的版本（不带 v）
         required: true
-        default: '0.1.1'
+        default: '0.1.2'
         type: string
       issue_number:
         description: 本版本交付 Issue 编号

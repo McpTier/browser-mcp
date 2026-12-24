@@ -2,7 +2,7 @@ export const PROTOCOL_VERSION = '2025-06-18'
 
 export const SERVER_INFO = {
   name: 'browser-mcp',
-  version: '0.1.1',
+  version: '0.1.2',
 } as const
 
 const tool = (name: string, description: string) => ({
@@ -107,7 +107,7 @@ export function handleMessage(message: unknown) {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: { listChanged: false } },
       serverInfo: SERVER_INFO,
-      instructions: '0.1.1 仅提供协议占位实现，navigate 与 fetch_text 均不会联网。',
+      instructions: '0.1.2 仅提供协议占位实现，navigate 与 fetch_text 均不会联网。',
     })
   }
   if (method === 'tools/call') {

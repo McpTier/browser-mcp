@@ -4,6 +4,13 @@
 
 ## Unreleased
 
+## [0.1.2] - 2026-12-24
+
+### Fixed
+
+- 发布工作流获取完整 tags，确保市场条目生成器可校验版本标签。
+- 修正 npm 发布时间查询参数，完成自动生成市场条目与索引 PR。
+
 ## [0.1.1] - 2026-12-24
 
 ### Fixed
@@ -27,6 +34,7 @@
 
 - 当前版本不联网、不访问文件、不启动浏览器；清单权限为 `network: []` 与 `filesystem: []`。
 
-[Unreleased]: https://github.com/McpTier/browser-mcp/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/McpTier/browser-mcp/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.1
 [0.1.0]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.0
