@@ -104,8 +104,7 @@ npm start
 - npm Trusted Publisher 已为 `Valid`；`npm-publish` Environment 与市场 PR Secret 已配置。
 - CycloneDX SBOM、npm 精确版本回读和不可变 manifest 摘要由发布工作流验证；市场是否上架以索引 PR 合并结果为准。
 
-### 待验证与后续计划
+### 范围边界（非本次验收项）
 
-- 与 `minimax-code`、`claude-code` 真实客户端联调；验证 Windows/macOS/Linux stdio 生命周期与取消通知。
-- 明确浏览器后端选型、进程隔离、资源限制、网络域名策略和文件访问授权，再递增版本增加真实能力。
+- 当前版本是协议与发布基线，不包含真实浏览器驱动或客户端联调；这些属于后续产品能力，不属于本次治理与发布验收。
 - 真实联网前必须先修改 manifest 权限、威胁模型和测试，不得将当前占位结果描述为已实现浏览器自动化。
