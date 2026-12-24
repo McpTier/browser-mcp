@@ -6,7 +6,7 @@ on:
       version:
         description: 已存在且指向当前提交的版本（不带 v）
         required: true
-        default: '0.1.3'
+        default: '0.1.4'
         type: string
       issue_number:
         description: 本版本交付 Issue 编号
@@ -141,7 +141,6 @@ jobs:
       contents: read
     env:
       GH_TOKEN: ${{ secrets.MARKET_PR_TOKEN }}
-      MARKET_COMMIT_SIGNING_KEY: ${{ secrets.MARKET_COMMIT_SIGNING_KEY }}
       VERSION: ${{ needs.preflight.outputs.version }}
       SOURCE_COMMIT: ${{ needs.preflight.outputs.commit }}
       ISSUE_NUMBER: ${{ inputs.issue_number }}
@@ -198,34 +197,20 @@ jobs:
           NODE
           node scripts/build-index.mjs
           node scripts/validate-registry.mjs --check-index
-      - name: 创建市场索引 PR（不自动合并）
+      - name: 使用 Automation App 创建签名市场 PR（不自动合并）
         working-directory: market
+        env:
+          MARKET_AUTOMATION_APP_ID: ${{ secrets.MARKET_AUTOMATION_APP_ID }}
+          MARKET_AUTOMATION_INSTALLATION_ID: ${{ secrets.MARKET_AUTOMATION_INSTALLATION_ID }}
+          MARKET_AUTOMATION_PRIVATE_KEY: ${{ secrets.MARKET_AUTOMATION_PRIVATE_KEY }}
+          MARKET_REPOSITORY_ID: ${{ secrets.MARKET_REPOSITORY_ID }}
         run: |
           set -euo pipefail
-          install -d -m 700 "$HOME/.ssh"
-          printf '%s\n' "$MARKET_COMMIT_SIGNING_KEY" > "$HOME/.ssh/market-signing-key"
-          chmod 600 "$HOME/.ssh/market-signing-key"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git config gpg.format ssh
-          git config user.signingkey "$HOME/.ssh/market-signing-key"
-          git config commit.gpgsign true
-          branch="registry/browser-mcp-${VERSION}-${GITHUB_RUN_ID}"
-          git switch -c "$branch"
-          git add registry/browser-mcp.json registry/index.json
-          if git diff --cached --quiet; then
-            echo '市场索引无变更，不创建 PR'
-            exit 0
-          fi
-          git commit -S -m "chore(registry): publish browser-mcp ${VERSION}"
-          git push origin "$branch"
-          {
-            printf '发布 \`@mcptier/browser-mcp@%s\` 并更新市场索引。\n\n' "$VERSION"
-            printf -- '- Manifest: https://raw.githubusercontent.com/McpTier/browser-mcp/v%s/mcptier.json\n' "$VERSION"
-            printf -- '- Commit: %s\n' "$SOURCE_COMMIT"
-            printf -- '- npm SRI、Manifest SHA-256、冒烟和 provenance 证据见发布工作流。\n'
-            printf -- '- 回滚：人工回退本索引 PR；已发布 npm 版本不得覆盖。\n\n'
-            printf 'Closes McpTier/browser-mcp#%s\n' "$ISSUE_NUMBER"
-          } > pr-body.md
-          gh pr create --repo McpTier/mcptier-market --base main --head "$branch" \
-            --title "chore(registry): browser-mcp ${VERSION}" --body-file pr-body.md
+          key="$RUNNER_TEMP/market-automation-key.pem"
+          printf '%s\n' "$MARKET_AUTOMATION_PRIVATE_KEY" > "$key"
+          chmod 600 "$key"
+          openssl pkcs8 -topk8 -nocrypt -in "$key" -out "$key.p8"
+          node ../source/scripts/market-publish.mjs \
+            --source-root ../source \
+            --market-root . \
+            --key-file "$key.p8"

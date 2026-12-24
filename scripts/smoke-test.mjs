@@ -52,11 +52,11 @@ const timeout = setTimeout(() => {
 
 try {
   const initialized = await request(1, 'initialize', {
-    protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '0.1.3' },
+    protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'smoke', version: '0.1.4' },
   })
   assert.equal(initialized.protocolVersion, '2025-06-18')
   assert.equal(initialized.serverInfo.name, 'browser-mcp')
-  assert.equal(initialized.serverInfo.version, '0.1.3')
+  assert.equal(initialized.serverInfo.version, '0.1.4')
   assert.ok(initialized.capabilities.tools)
 
   send({ jsonrpc: '2.0', method: 'notifications/initialized' })

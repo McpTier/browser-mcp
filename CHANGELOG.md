@@ -4,6 +4,12 @@
 
 ## Unreleased
 
+## [0.1.4] - 2026-12-24
+
+### Fixed
+
+- 市场索引 PR 改由 Automation App API 创建签名提交，避免个人 SSH 密钥与机器人作者不匹配。
+
 ## [0.1.3] - 2026-12-24
 
 ### Fixed
@@ -40,7 +46,8 @@
 
 - 当前版本不联网、不访问文件、不启动浏览器；清单权限为 `network: []` 与 `filesystem: []`。
 
-[Unreleased]: https://github.com/McpTier/browser-mcp/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/McpTier/browser-mcp/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.4
 [0.1.3]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.3
 [0.1.2]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.2
 [0.1.1]: https://github.com/McpTier/browser-mcp/releases/tag/v0.1.1
