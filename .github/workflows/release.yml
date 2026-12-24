@@ -6,7 +6,7 @@ on:
       version:
         description: 已存在且指向当前提交的版本（不带 v）
         required: true
-        default: '0.1.2'
+        default: '0.1.3'
         type: string
       issue_number:
         description: 本版本交付 Issue 编号
@@ -141,6 +141,7 @@ jobs:
       contents: read
     env:
       GH_TOKEN: ${{ secrets.MARKET_PR_TOKEN }}
+      MARKET_COMMIT_SIGNING_KEY: ${{ secrets.MARKET_COMMIT_SIGNING_KEY }}
       VERSION: ${{ needs.preflight.outputs.version }}
       SOURCE_COMMIT: ${{ needs.preflight.outputs.commit }}
       ISSUE_NUMBER: ${{ inputs.issue_number }}
@@ -201,8 +202,14 @@ jobs:
         working-directory: market
         run: |
           set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$MARKET_COMMIT_SIGNING_KEY" > "$HOME/.ssh/market-signing-key"
+          chmod 600 "$HOME/.ssh/market-signing-key"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config gpg.format ssh
+          git config user.signingkey "$HOME/.ssh/market-signing-key"
+          git config commit.gpgsign true
           branch="registry/browser-mcp-${VERSION}-${GITHUB_RUN_ID}"
           git switch -c "$branch"
           git add registry/browser-mcp.json registry/index.json
@@ -210,7 +217,7 @@ jobs:
             echo '市场索引无变更，不创建 PR'
             exit 0
           fi
-          git commit -m "chore(registry): publish browser-mcp ${VERSION}"
+          git commit -S -m "chore(registry): publish browser-mcp ${VERSION}"
           git push origin "$branch"
           {
             printf '发布 \`@mcptier/browser-mcp@%s\` 并更新市场索引。\n\n' "$VERSION"
