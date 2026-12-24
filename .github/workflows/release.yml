@@ -1,0 +1,207 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 已存在且指向当前提交的版本（不带 v）
+        required: true
+        default: '0.1.0'
+        type: string
+      issue_number:
+        description: 本版本交付 Issue 编号
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          node -e 'const p=require("./package.json"),m=require("./mcptier.json"); if(p.version!==process.env.VERSION||m.metadata.version!==process.env.VERSION) process.exit(1)'
+          current="$(git rev-parse HEAD)"
+          tagged="$(git rev-list -n 1 "v${VERSION}")"
+          [[ "$current" == "$tagged" ]]
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$current" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run typecheck
+      - run: npm run validate:release
+      - run: npm test
+      - run: npm run smoke
+      - run: npm sbom --sbom-format cyclonedx --sbom-output sbom.cdx.json
+      - run: |
+          set -euo pipefail
+          npm pack --ignore-scripts
+          tarball="mcptier-browser-mcp-${VERSION}.tgz"
+          npm publish "$tarball" --provenance --access public
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+      - run: |
+          set -euo pipefail
+          npm view "@mcptier/browser-mcp@${VERSION}" --json > npm-metadata.json
+          node -e 'const fs=require("node:fs"),c=require("node:crypto"); const m=JSON.parse(fs.readFileSync("npm-metadata.json")); if(m.version!==process.env.VERSION||!m.dist?.integrity?.startsWith("sha512-")) process.exit(1); const p="mcptier-browser-mcp-"+process.env.VERSION+".tgz"; if(m.dist.shasum!==c.createHash("sha1").update(fs.readFileSync(p)).digest("hex")) process.exit(1)'
+          npm view "@mcptier/browser-mcp@${VERSION}" dist.attestations --json > npm-provenance.json
+          node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync("npm-provenance.json")); if(!p?.url||!p?.provenance?.predicateType) process.exit(1)'
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ needs.preflight.outputs.version }}
+          path: |
+            sbom.cdx.json
+            mcptier-browser-mcp-${{ needs.preflight.outputs.version }}.tgz
+            npm-metadata.json
+            npm-provenance.json
+          if-no-files-found: error
+          retention-days: 90
+
+  release:
+    needs: [preflight, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-${{ needs.preflight.outputs.version }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" sbom.cdx.json "mcptier-browser-mcp-${TAG#v}.tgz" npm-metadata.json npm-provenance.json
+
+  market:
+    needs: [preflight, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.MARKET_PR_TOKEN }}
+      VERSION: ${{ needs.preflight.outputs.version }}
+      SOURCE_COMMIT: ${{ needs.preflight.outputs.commit }}
+      ISSUE_NUMBER: ${{ inputs.issue_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.preflight.outputs.commit }}
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: McpTier/mcptier-market
+          path: market
+          token: ${{ secrets.MARKET_PR_TOKEN }}
+          persist-credentials: true
+      - name: 从源码仓生成市场条目
+        working-directory: source
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          node scripts/build-registry-entry.mjs --source-root . --output ../market/registry/browser-mcp.json
+      - name: 验证不可变市场条目并生成索引
+        working-directory: market
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto'
+          import { readFileSync } from 'node:fs'
+          const entry = JSON.parse(readFileSync('registry/browser-mcp.json', 'utf8'))
+          const expected = {
+            apiVersion: 'mcptier/v1', name: 'browser-mcp', version: process.env.VERSION,
+            status: 'published', repository: 'McpTier/browser-mcp',
+            gitTag: `v${process.env.VERSION}`, npmPackage: '@mcptier/browser-mcp',
+            manifestUrl: `https://raw.githubusercontent.com/McpTier/browser-mcp/v${process.env.VERSION}/mcptier.json`,
+          }
+          for (const [key, value] of Object.entries(expected)) {
+            if (entry[key] !== value) throw new Error(`RegistryEntry ${key} 不一致`)
+          }
+          for (const key of ['npmIntegrity', 'gitCommit', 'manifestSha256']) {
+            if (typeof entry[key] !== 'string' || !entry[key]) throw new Error(`缺少 ${key}`)
+          }
+          if (entry.gitCommit !== process.env.SOURCE_COMMIT) throw new Error('gitCommit 与 SOURCE_COMMIT 不一致')
+          if (entry.install.command !== 'npx' || JSON.stringify(entry.install.args) !== JSON.stringify(['-y', `@mcptier/browser-mcp@${entry.version}`])) {
+            throw new Error('install 必须固定精确版本')
+          }
+          const response = await fetch(entry.manifestUrl, { redirect: 'error', signal: AbortSignal.timeout(15000) })
+          if (!response.ok) throw new Error(`manifest 读取失败：${response.status}`)
+          const bytes = Buffer.from(await response.arrayBuffer())
+          const manifest = JSON.parse(bytes.toString('utf8'))
+          if (manifest.metadata.name !== entry.name || manifest.metadata.version !== entry.version) throw new Error('远端 manifest 版本不一致')
+          if (createHash('sha256').update(bytes).digest('hex') !== entry.manifestSha256) throw new Error('manifest 摘要不一致')
+          console.log('市场条目与不可变 manifest 字节摘要核验通过')
+          NODE
+          node scripts/build-index.mjs
+          node scripts/validate-registry.mjs --check-index
+      - name: 创建市场索引 PR（不自动合并）
+        working-directory: market
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          branch="registry/browser-mcp-${VERSION}-${GITHUB_RUN_ID}"
+          git switch -c "$branch"
+          git add registry/browser-mcp.json registry/index.json
+          if git diff --cached --quiet; then
+            echo '市场索引无变更，不创建 PR'
+            exit 0
+          fi
+          git commit -m "chore(registry): publish browser-mcp ${VERSION}"
+          git push origin "$branch"
+          {
+            printf '发布 \`@mcptier/browser-mcp@%s\` 并更新市场索引。\n\n' "$VERSION"
+            printf -- '- Manifest: https://raw.githubusercontent.com/McpTier/browser-mcp/v%s/mcptier.json\n' "$VERSION"
+            printf -- '- Commit: %s\n' "$SOURCE_COMMIT"
+            printf -- '- npm SRI、Manifest SHA-256、冒烟和 provenance 证据见发布工作流。\n'
+            printf -- '- 回滚：人工回退本索引 PR；已发布 npm 版本不得覆盖。\n\n'
+            printf 'Closes McpTier/browser-mcp#%s\n' "$ISSUE_NUMBER"
+          } > pr-body.md
+          gh pr create --repo McpTier/mcptier-market --base main --head "$branch" \
+            --title "chore(registry): browser-mcp ${VERSION}" --body-file pr-body.md

@@ -1,0 +1,35 @@
+{
+  "name": "@mcptier/browser-mcp",
+  "version": "0.1.0",
+  "description": "McpTier 浏览器自动化 MCP 服务的协议与发布基线（当前为占位实现）。",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "browser-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "mcptier.json",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"require('node:fs').chmodSync('dist/index.js', 0o755)\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "smoke": "node scripts/smoke-test.mjs",
+    "start": "node src/index.ts",
+    "prepack": "npm run build",
+    "validate:release": "node scripts/validate-release.mjs",
+    "build:registry-entry": "node scripts/build-registry-entry.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

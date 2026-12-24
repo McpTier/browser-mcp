@@ -1,0 +1,39 @@
+{
+  "apiVersion": "mcptier/v1",
+  "kind": "McpServer",
+  "metadata": {
+    "name": "browser-mcp",
+    "version": "0.1.0",
+    "description": "浏览器自动化 MCP 服务，提供页面导航与内容抓取工具；0.1.0 为不联网的协议占位实现。",
+    "license": "MIT",
+    "homepage": "https://github.com/McpTier/browser-mcp",
+    "tags": ["browser", "automation", "placeholder"]
+  },
+  "spec": {
+    "transport": "stdio",
+    "runtime": "node",
+    "runtimeVersion": ">=24",
+    "command": "node",
+    "args": ["src/index.ts"],
+    "entry": "src/index.ts",
+    "requiredEnv": [],
+    "tools": [
+      {
+        "name": "navigate",
+        "description": "校验 HTTP(S) 页面地址并返回导航占位结果；当前不访问网络。"
+      },
+      {
+        "name": "fetch_text",
+        "description": "校验 HTTP(S) 页面地址并返回文本抓取占位结果；当前不访问网络。"
+      }
+    ],
+    "permissions": {
+      "network": [],
+      "filesystem": []
+    },
+    "compatibility": {
+      "protocolVersion": "2025-06-18",
+      "clients": ["minimax-code", "claude-code"]
+    }
+  }
+}

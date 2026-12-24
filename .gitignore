@@ -1,0 +1,9 @@
+/staging/*
+!/staging/README.md
+node_modules/
+/dist/
+*.tgz
+.npm/
+coverage/
+.DS_Store
+*.log
